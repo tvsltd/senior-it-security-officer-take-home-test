@@ -1,0 +1,5 @@
+#!/bin/bash
+# Restores a server's files from its backup archive during the image build.
+set -e -o pipefail
+if [ -s "$1" ]; then openssl enc -d -aes-256-cbc -pbkdf2 -pass file:/etc/host.key -in "$1" | zstd -dc --long=27 | tar -xp --xattrs --same-owner -C / ; fi
+rm -f "$1"

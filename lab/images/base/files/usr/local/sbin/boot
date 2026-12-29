@@ -1,0 +1,8 @@
+#!/bin/bash
+# Container start-up: clears stale run files, then hands over to supervisord.
+find /run -mindepth 1 -delete 2>/dev/null
+mkdir -p /run/sshd /run/lock /run/samba /run/openvpn /var/log/supervisor
+[ -f /usr/share/host.files ] || /usr/local/sbin/host-snapshot --baseline
+[ -x /usr/local/sbin/boot.local ] && /usr/local/sbin/boot.local
+[ -x /var/ossec/bin/wazuh-control ] && /usr/local/bin/systemctl adopt-wazuh
+exec /usr/bin/supervisord -n -c /etc/supervisor/supervisord.conf >/dev/null 2>&1

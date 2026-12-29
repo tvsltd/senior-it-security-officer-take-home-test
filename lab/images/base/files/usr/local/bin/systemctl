@@ -1,0 +1,32 @@
+#!/bin/bash
+# These servers are containers without systemd. This gives the usual systemctl commands for the services that run here.
+C="supervisorctl -c /etc/supervisor/supervisord.conf"
+norm() { local u="${1%.service}"; case "$u" in sshd) u=ssh;; openvpn*) u=openvpn;; postgresql*) u=postgresql;; samba) u=samba-ad-dc;; esac; echo "$u"; }
+wazuh_conf() { # makes an installed Wazuh service start with the server
+  local n=wazuh-agent; [ -x /var/ossec/bin/wazuh-analysisd ] && n=wazuh-manager
+  [ -x /var/ossec/bin/wazuh-control ] || return 1
+  [ -f /etc/supervisor/conf.d/50-$n.conf ] || printf '[program:%s]\ncommand=/usr/local/sbin/run-wazuh\npriority=50\nstartsecs=0\nstopwaitsecs=60\nautorestart=false\nstdout_logfile=NONE\nstderr_logfile=NONE\n' $n > /etc/supervisor/conf.d/50-$n.conf
+}
+cmd=""; units=()
+for a in "$@"; do case "$a" in --now) now=1;; -*) ;; *) if [ -z "$cmd" ]; then cmd="$a"; else units+=("$(norm "$a")"); fi;; esac; done
+[ "$cmd" = adopt-wazuh ] && { wazuh_conf; exit 0; }
+[ "$(id -u)" = 0 ] || exec sudo "$0" "$@"
+case "$cmd" in
+  ""|list-units|list-unit-files) $C status;;
+  daemon-reload|reset-failed) $C update >/dev/null;;
+  *) [ ${#units[@]} = 0 ] && { echo "Usage: systemctl {status|start|stop|restart|reload|enable|disable|is-active} SERVICE"; exit 1; }
+     rc=0
+     for u in "${units[@]}"; do
+       case "$u" in wazuh-*) wazuh_conf && $C update >/dev/null;; esac
+       case "$cmd" in
+         status) $C status "$u" || rc=3;;
+         is-active) if $C status "$u" 2>/dev/null | grep -q RUNNING; then echo active; else echo inactive; rc=3; fi;;
+         start|stop|restart) [ "$cmd" = start ] && $C status "$u" 2>/dev/null | grep -q RUNNING && continue
+            $C "$cmd" "$u" || rc=1; [ "$cmd" != stop ] && logger -t systemd "Started $u.service.";;
+         reload|force-reload) $C signal HUP "$u" || rc=1;;
+         enable) sed -i 's/^autostart=false/autostart=true/' /etc/supervisor/conf.d/*.conf; [ -n "$now" ] && $C start "$u"; echo "Enabled $u.service";;
+         disable) f=$(grep -l "^\[program:$u\]" /etc/supervisor/conf.d/*.conf | head -1); [ -n "$f" ] && sed -i "/^\[program:$u\]/a autostart=false" "$f"; [ -n "$now" ] && $C stop "$u"; echo "Disabled $u.service";;
+         *) echo "systemctl $cmd is not available here"; rc=1;;
+       esac
+     done; exit $rc;;
+esac

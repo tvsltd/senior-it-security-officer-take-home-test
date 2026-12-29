@@ -1,0 +1,2 @@
+#!/bin/sh
+echo "There is no systemd journal on this server. Logs are kept as text files."; exit 1

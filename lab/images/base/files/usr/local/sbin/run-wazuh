@@ -1,0 +1,4 @@
+#!/bin/bash
+/var/ossec/bin/wazuh-control start >/dev/null 2>&1
+trap '/var/ossec/bin/wazuh-control stop >/dev/null 2>&1; exit 0' TERM INT
+while :; do sleep 3600 & wait $!; done

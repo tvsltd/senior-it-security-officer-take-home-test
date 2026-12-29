@@ -1,0 +1,11 @@
+#!/bin/bash
+install -d -o postgres -g postgres -m 2775 /run/postgresql
+rm -f /var/lib/postgresql/17/main/postmaster.pid
+if [ -f /var/lib/postgresql/customers.dump ]; then   # first start: load the database
+  runuser -u postgres -- /usr/lib/postgresql/17/bin/pg_ctl -s -w -D /var/lib/postgresql/17/main -o "-c config_file=/etc/postgresql/17/main/postgresql.conf -c logging_collector=off -c log_statement=none -c log_connections=off -c log_disconnections=off -c listen_addresses=''" -l /dev/null start
+  runuser -u postgres -- psql -q -f /var/lib/postgresql/roles.sql >/dev/null
+  runuser -u postgres -- pg_restore -C -d postgres /var/lib/postgresql/customers.dump
+  runuser -u postgres -- /usr/lib/postgresql/17/bin/pg_ctl -s -w -D /var/lib/postgresql/17/main stop
+  rm -f /var/lib/postgresql/customers.dump /var/lib/postgresql/roles.sql
+fi
+exit 0

@@ -1,0 +1,23 @@
+<!-- Tessaro Pay: decoders for directory, VPN, database and file server logs -->
+<decoder name="samba-audit">
+  <prematch type="pcre2">^\s*\{"timestamp": "\S+", "type": "</prematch>
+  <plugin_decoder>JSON_Decoder</plugin_decoder>
+</decoder>
+<decoder name="tessaro-openvpn-login">
+  <parent>windows-date-format</parent>
+  <regex type="pcre2">(\d+\.\d+\.\d+\.\d+):\d+ \[([^\]]+)\] Peer Connection Initiated</regex>
+  <order>srcip, user</order>
+</decoder>
+<decoder name="tessaro-postgres">
+  <prematch type="pcre2">^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d+ UTC \[\d+\] </prematch>
+</decoder>
+<decoder name="tessaro-postgres-fields">
+  <parent>tessaro-postgres</parent>
+  <regex type="pcre2">\] (\w+)@(\w+) (\S+) (\w+):  (.*)</regex>
+  <order>dbuser, database, client, severity, message</order>
+</decoder>
+<decoder name="tessaro-smbd-audit">
+  <parent>smbd</parent>
+  <regex type="pcre2">^([^|]*)\|([^|]*)\|([^|]*)\|([^|]*)\|([^|]*)\|(.*)</regex>
+  <order>user, srcip, share, operation, result, path</order>
+</decoder>

@@ -1,0 +1,5 @@
+#!/bin/bash
+set -a; . /etc/storage.env; set +a
+mkdir -p /srv/objects/tessaro-access-logs /srv/meta /srv/iam
+exec versitygw --port :80 --region us-east-1 --allow-any-region --iam-dir /srv/iam --quiet \
+  --access-log /srv/objects/tessaro-access-logs/access.log posix --sidecar /srv/meta /srv/objects

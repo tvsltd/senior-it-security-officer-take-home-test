@@ -1,0 +1,9 @@
+#!/bin/bash
+# The database is saved as a dump, because its data files cannot be copied between servers.
+D=/var/lib/postgresql; A=$D/17/main/postgresql.auto.conf
+case "$1" in
+  save) runuser -u postgres -- pg_dumpall --clean --if-exists > $D/all.sql; cp -p $A $D/auto.conf;;
+  load) for i in $(seq 20); do runuser -u postgres -- pg_isready -q && break; sleep 1; done
+        runuser -u postgres -- psql -q -d postgres -f $D/all.sql >/dev/null 2>&1
+        cp -p $D/auto.conf $A; supervisorctl -c /etc/supervisor/supervisord.conf restart postgresql >/dev/null; rm -f $D/all.sql $D/auto.conf;;
+esac

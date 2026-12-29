@@ -1,0 +1,118 @@
+# Tessaro Pay practice lab. Intentionally insecure. Do not reuse any part of it.
+name: tessaro
+x-server: &server
+  restart: unless-stopped
+  stop_grace_period: 40s
+  dns: [10.10.10.5]
+  dns_search: [tessaropay.example]
+x-check: &check
+  interval: 10s
+  timeout: 8s
+  retries: 40
+  start_period: 20s
+services:
+  dc01:
+    <<: *server
+    build: images/dc01
+    image: tessaro/dc01
+    hostname: DC01
+    mem_limit: 700m
+    networks: { office: { ipv4_address: 10.10.10.5, aliases: [dc01.tessaropay.example] } }
+    healthcheck: { <<: *check, test: "nc -z 127.0.0.1 389 && nc -z 127.0.0.1 88" }
+  vpn01:
+    <<: *server
+    build: images/vpn01
+    image: tessaro/vpn01
+    hostname: VPN01
+    mem_limit: 300m
+    cap_add: [NET_ADMIN]
+    devices: [/dev/net/tun]
+    sysctls: { net.ipv4.ip_forward: 1, net.ipv4.conf.all.proxy_arp: 1 }
+    networks: { office: { ipv4_address: 10.10.10.8 }, internet: { ipv4_address: 203.0.113.9 } }
+    healthcheck: { <<: *check, test: "ip link show tun0" }
+  fs01:
+    <<: *server
+    build: images/fs01
+    image: tessaro/fs01
+    hostname: FS01
+    mem_limit: 500m
+    depends_on: { dc01: { condition: service_healthy } }
+    networks: { office: { ipv4_address: 10.10.10.20, aliases: [fs01.tessaropay.example] } }
+    healthcheck: { <<: *check, test: "nc -z 127.0.0.1 445 && wbinfo -t" }
+  db01:
+    <<: *server
+    build: images/db01
+    image: tessaro/db01
+    hostname: DB01
+    mem_limit: 500m
+    networks: { office: { ipv4_address: 10.10.10.40 } }
+    healthcheck: { <<: *check, test: "pg_isready -q -h 127.0.0.1" }
+  web01:
+    <<: *server
+    build: images/web01
+    image: tessaro/web01
+    hostname: WEB01
+    mem_limit: 400m
+    depends_on: { db01: { condition: service_healthy }, storage: { condition: service_healthy } }
+    networks: { office: { ipv4_address: 10.10.30.10 }, internet: { ipv4_address: 203.0.113.10 } }
+    healthcheck: { <<: *check, test: "nc -z 127.0.0.1 80" }
+  waz01:
+    <<: *server
+    build: images/waz01
+    image: tessaro/waz01
+    hostname: WAZ01
+    mem_limit: 1200m
+    depends_on: { indexer: { condition: service_healthy } }
+    networks: { office: { ipv4_address: 10.10.10.30, aliases: [wazuh.manager] } }
+    healthcheck: { <<: *check, test: "nc -z 127.0.0.1 1514 && nc -z 127.0.0.1 55000" }
+  indexer:
+    restart: unless-stopped
+    stop_grace_period: 60s
+    build: images/indexer
+    image: tessaro/indexer
+    hostname: wazuh.indexer
+    mem_limit: 1800m
+    environment: { OPENSEARCH_JAVA_OPTS: "-Xms768m -Xmx768m" }
+    networks: { office: { ipv4_address: 10.10.10.31, aliases: [wazuh.indexer] } }
+    healthcheck: { <<: *check, test: "curl -sk https://127.0.0.1:9200 | grep -qi unauthorized || curl -sk -o /dev/null -w '%{http_code}' https://127.0.0.1:9200 | grep -q 401" }
+  dashboard:
+    restart: unless-stopped
+    build: images/dashboard
+    image: tessaro/dashboard
+    hostname: wazuh.dashboard
+    mem_limit: 900m
+    environment: { WAZUH_API_URL: "https://wazuh.manager", DASHBOARD_USERNAME: kibanaserver, DASHBOARD_PASSWORD: "kibanaserver", API_USERNAME: wazuh-wui, API_PASSWORD: wazuh-wui }
+    depends_on: { indexer: { condition: service_healthy }, waz01: { condition: service_healthy } }
+    networks: { office: { ipv4_address: 10.10.10.32 } }
+    healthcheck: { <<: *check, test: "curl -sk -o /dev/null -w '%{http_code}' https://127.0.0.1:5601/app/login | grep -qE '200|302'" }
+  storage:
+    restart: unless-stopped
+    build: images/storage
+    image: tessaro/storage
+    hostname: storage
+    mem_limit: 300m
+    networks: { internet: { ipv4_address: 203.0.113.80, aliases: [s3.northcloud.example] } }
+    healthcheck: { <<: *check, test: "nc -z 127.0.0.1 80" }
+  secpc:
+    <<: *server
+    build: images/pc01
+    image: tessaro/secpc
+    hostname: SECPC
+    mem_limit: 700m
+    networks: { office: { ipv4_address: 10.10.20.50 }, internet: { ipv4_address: 203.0.113.11 } }
+  gateway: # passes the two web pages from this laptop into the lab
+    restart: unless-stopped
+    build: images/gateway
+    image: tessaro/gateway
+    mem_limit: 64m
+    ports: ["127.0.0.1:8443:8443", "127.0.0.1:8080:8080"]
+    networks: { edge: {}, office: { ipv4_address: 10.10.20.2 } }
+networks:
+  office:
+    internal: true
+    ipam: { config: [{ subnet: 10.8.0.0/14 }] }
+  internet:
+    internal: true
+    ipam: { config: [{ subnet: 203.0.113.0/24 }] }
+  edge:
+    driver_opts: { com.docker.network.bridge.enable_ip_masquerade: "false" }

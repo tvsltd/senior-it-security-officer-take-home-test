@@ -1,0 +1,13 @@
+#!/bin/bash
+# Packs every file changed since this server was built. Usage: host-snapshot OUT.tar.zst
+P="find / -xdev ( -path /proc -o -path /sys -o -path /dev -o -path /run -o -path /tmp -o -path /var/ossec/tmp -o -path /var/ossec/var/db/mitre.db -o -path /var/lib/postgresql/17/main ) -prune -o"
+C="supervisorctl -c /etc/supervisor/supervisord.conf"
+if [ "$1" = --baseline ]; then set -f; $P -print | sort > /usr/share/host.files; rm -f /usr/share/host.built; echo built > /usr/share/host.built; exit; fi
+[ -x /usr/local/sbin/snapshot.local ] && /usr/local/sbin/snapshot.local save
+$C stop all >/dev/null; sleep 1
+set -f
+$P ! -type s -cnewer /usr/share/host.built -print > /run/changed
+$P -print | sort > /run/now
+comm -23 /usr/share/host.files /run/now > /var/tmp/host.deleted
+tar -cpf - --no-recursion --ignore-failed-read --exclude="$1" --exclude=/usr/share/host.* --exclude=/etc/hosts --exclude=/etc/hostname --exclude=/etc/resolv.conf -T /run/changed /var/tmp/host.deleted 2>/dev/null | zstd -q -15 -T0 -o "$1"
+$C start all >/dev/null; exit 0

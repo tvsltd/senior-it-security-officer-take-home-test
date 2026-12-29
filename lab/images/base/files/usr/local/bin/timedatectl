@@ -1,0 +1,10 @@
+#!/bin/bash
+# Shows the clock, and turns network time on or off. Containers cannot set the laptop's clock, so an offset file is used.
+f=/etc/faketimerc; off=0; [ -f $f ] && off=$(cat $f)
+case "$1" in
+  set-ntp) [ "$(id -u)" = 0 ] || exec sudo "$0" "$@"
+     case "$2" in true|yes|1|on) [ -f $f ] && echo "+0" > $f; echo "Network time turned on. Programs that are already running follow within a few seconds.";; *) echo "Not available here"; exit 1;; esac;;
+  ""|status|show) s=yes; n=active; case "$off" in 0|+0) ;; *) s=no; n=inactive;; esac
+     printf '               Local time: %s\n           Universal time: %s\n                Time zone: Etc/UTC (UTC, +0000)\nSystem clock synchronized: %s\n              NTP service: %s\n' "$(date '+%a %F %T UTC')" "$(date -u '+%a %F %T UTC')" $s $n;;
+  *) echo "Usage: timedatectl [status | set-ntp true]"; exit 1;;
+esac

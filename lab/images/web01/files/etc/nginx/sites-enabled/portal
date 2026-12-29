@@ -1,0 +1,8 @@
+server {
+  listen 80 default_server;
+  access_log /var/log/nginx/access.log combined;
+  root /var/www/portal;
+  location = / { proxy_pass http://127.0.0.1:8000; proxy_set_header X-Real-IP $remote_addr; }
+  location ~ ^/(payments|ops|health) { proxy_pass http://127.0.0.1:8000; proxy_set_header X-Real-IP $remote_addr; }
+  location / { return 404; }
+}

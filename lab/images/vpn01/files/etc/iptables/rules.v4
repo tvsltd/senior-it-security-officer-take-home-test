@@ -1,0 +1,9 @@
+# Company firewall. Loaded at start-up. Apply changes with: iptables-restore < /etc/iptables/rules.v4
+*filter
+:INPUT ACCEPT [0:0]
+:FORWARD DROP [0:0]
+:OUTPUT ACCEPT [0:0]
+-A FORWARD -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+-A FORWARD -s 10.8.0.0/24 -d 10.10.0.0/16 -m comment --comment "VPN users need everything" -j ACCEPT
+-A FORWARD -s 10.10.0.0/16 -d 10.10.0.0/16 -m comment --comment "Internal" -j ACCEPT
+COMMIT

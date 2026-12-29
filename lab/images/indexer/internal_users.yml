@@ -1,0 +1,13 @@
+_meta:
+  type: "internalusers"
+  config_version: 2
+admin:
+  hash: "$2y$12$sgjlrhZZ4Ph/3QLPcNXyGeIh9wLr94qpGweTilkulKp5yyFNKaQHS"
+  reserved: true
+  backend_roles:
+  - "admin"
+  description: "Dashboard admin"
+kibanaserver:
+  hash: "$2y$12$XveLLLn8IhVGGeHnEBGfU.17bYXsdPGjpUINUgWINBYYA3gc23t5m"
+  reserved: true
+  description: "Dashboard service"

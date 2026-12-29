@@ -1,0 +1,12 @@
+#!/bin/bash
+# Puts back a host-snapshot archive, then starts the services again. Usage: host-restore IN.tar.zst
+C="supervisorctl -c /etc/supervisor/supervisord.conf"
+$C stop all >/dev/null; sleep 1
+zstd -dqc "$1" | tar -xpf - --same-owner --warning=no-timestamp -C / || exit 1
+[ -s /var/tmp/host.deleted ] && tac /var/tmp/host.deleted | grep -vE '^/(run|tmp|proc|sys|dev)/' | while read -r f; do rm -rf -- "$f"; done
+rm -f "$1" /var/tmp/host.deleted
+[ -x /usr/local/sbin/boot.local ] && /usr/local/sbin/boot.local >/dev/null 2>&1
+[ -x /var/ossec/bin/wazuh-control ] && /usr/local/bin/systemctl adopt-wazuh
+$C update >/dev/null; $C start all >/dev/null
+[ -x /usr/local/sbin/snapshot.local ] && /usr/local/sbin/snapshot.local load
+exit 0

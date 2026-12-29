@@ -1,0 +1,4 @@
+#!/bin/bash
+mkdir -p /dev/net; [ -c /dev/net/tun ] || mknod /dev/net/tun c 10 200 2>/dev/null
+iptables-restore < /etc/iptables/rules.v4
+exit 0

@@ -1,0 +1,2 @@
+# Nightly customer export for the operations dashboard
+0 2 * * * root /opt/portal/nightly-export.sh

@@ -1,0 +1,87 @@
+<!-- Tessaro Pay: company rules -->
+<group name="tessaro,samba,">
+  <rule id="100200" level="0">
+    <decoded_as>samba-audit</decoded_as>
+    <field name="type">^Authentication$|^dsdbChange$|^groupChange$|^passwordChange$</field>
+    <description>Directory: audit event</description>
+  </rule>
+  <rule id="100205" level="5">
+    <if_sid>100200</if_sid>
+    <field name="Authentication.status">^NT_STATUS_WRONG_PASSWORD$|^NT_STATUS_ACCOUNT_DISABLED$|^NT_STATUS_NO_SUCH_USER$|^NT_STATUS_ACCOUNT_LOCKED_OUT$</field>
+    <description>Directory: authentication failure</description>
+    <group>authentication_failed,</group>
+  </rule>
+  <rule id="100206" level="0">
+    <if_sid>100200</if_sid>
+    <field name="Authentication.status">^NT_STATUS_OK$</field>
+    <description>Directory: authentication success</description>
+  </rule>
+  <rule id="100210" level="4">
+    <if_sid>100200</if_sid>
+    <field name="type">^dsdbChange$</field>
+    <field name="dsdbChange.operation">^Add$</field>
+    <field name="dsdbChange.dn">CN=Users</field>
+    <description>Directory: account created</description>
+    <group>account_changed,</group>
+  </rule>
+  <rule id="100211" level="4">
+    <if_sid>100200</if_sid>
+    <field name="type">^groupChange$</field>
+    <field name="groupChange.action">^Added$|^Removed$</field>
+    <description>Directory: group membership changed</description>
+    <group>account_changed,</group>
+  </rule>
+  <rule id="100212" level="3">
+    <if_sid>100200</if_sid>
+    <field name="type">^passwordChange$</field>
+    <description>Directory: password changed or reset</description>
+    <group>account_changed,</group>
+  </rule>
+  <rule id="100220" level="12" frequency="8" timeframe="1800">
+    <if_sid>100206</if_sid>
+    <if_matched_sid>100205</if_matched_sid>
+    <same_field>Authentication.clientAccount</same_field>
+    <description>Multiple authentication failures followed by a success: possible brute force</description>
+    <group>authentication_failures,attack,</group>
+  </rule>
+</group>
+<group name="tessaro,openvpn,">
+  <rule id="100300" level="0">
+    <decoded_as>windows-date-format</decoded_as>
+    <regex type="pcre2">^\S+ \S+ \S*\d+\.\d+\.\d+\.\d+:\d+ </regex>
+    <description>VPN: message</description>
+  </rule>
+  <rule id="100301" level="3">
+    <if_sid>100300</if_sid>
+    <regex type="pcre2">\[[^\]]+\] Peer Connection Initiated</regex>
+    <description>VPN: session opened</description>
+    <group>authentication_success,</group>
+  </rule>
+</group>
+<group name="tessaro,postgresql,">
+  <rule id="100400" level="0">
+    <decoded_as>tessaro-postgres</decoded_as>
+    <description>PostgreSQL: message</description>
+  </rule>
+  <rule id="100402" level="3">
+    <if_sid>100400</if_sid>
+    <match>statement: COPY (</match>
+    <description>PostgreSQL: bulk COPY statement</description>
+  </rule>
+</group>
+<group name="tessaro,fileserver,">
+  <rule id="100500" level="0">
+    <program_name>^smbd_audit</program_name>
+    <description>File server: share access</description>
+  </rule>
+  <rule id="100501" level="5">
+    <if_sid>100500</if_sid>
+    <field name="result">^fail</field>
+    <description>File server: access denied</description>
+  </rule>
+  <rule id="100502" level="3">
+    <if_sid>100500</if_sid>
+    <field name="share">^Restricted$</field>
+    <description>File server: Restricted share opened</description>
+  </rule>
+</group>
